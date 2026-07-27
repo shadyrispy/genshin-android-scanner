@@ -1,0 +1,8 @@
+[package]
+name = "genshin-scanner-bridge"
+
+[targets.android]
+architectures = ["arm64"]
+
+[kotlin]
+package_name = "com.genshin.scanner.rust"
