@@ -1,0 +1,3 @@
+[submodule "goodscanner-fork"]
+	path = goodscanner-fork
+	url = https://github.com/shadyrispy/GOODScanner.git
