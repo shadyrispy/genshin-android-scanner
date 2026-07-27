@@ -1,0 +1,15 @@
+# Rust
+target/
+*.so
+*.dylib
+
+# Android
+*.apk
+*.aab
+.gradle/
+local.properties
+build/
+.idea/
+
+# OS
+.DS_Store
