@@ -39,6 +39,7 @@ pub struct ScreenSize {
 #[data]
 pub enum PlatformKey {
     Escape,
+    CharacterB,
     CharacterC,
     CharacterV,
     Tab,
