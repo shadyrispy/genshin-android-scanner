@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:padding="16dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/status_text"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="检查权限状态..."
+            android:textSize="14sp" />
+
+        <Button
+            android:id="@+id/btn_accessibility"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="1. 无障碍服务" />
+
+        <Button
+            android:id="@+id/btn_overlay"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="2. 悬浮窗权限" />
+
+        <Button
+            android:id="@+id/btn_battery"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="3. 电池优化豁免" />
+
+        <Button
+            android:id="@+id/btn_notification"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="4. 通知权限" />
+
+        <Button
+            android:id="@+id/btn_rom_permission"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="厂商权限管理" />
+
+        <Button
+            android:id="@+id/btn_auto_start"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="自启动管理" />
+
+        <Button
+            android:id="@+id/btn_start"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="启动扫描"
+            android:enabled="false" />
+
+    </LinearLayout>
+</ScrollView>
