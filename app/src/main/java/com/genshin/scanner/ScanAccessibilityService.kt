@@ -1,7 +1,6 @@
 package com.genshin.scanner
 
 import android.accessibilityservice.AccessibilityService
-import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.Intent
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
@@ -29,27 +28,11 @@ class ScanAccessibilityService : AccessibilityService() {
         super.onServiceConnected()
         instance = this
         Log.i(TAG, "无障碍服务已连接")
-
-        // 从 XML 配置加载 serviceInfo（由 AndroidManifest 的 meta-data 引用）
-        // 代码中也可以设置，但 XML 配置更易于管理
-        val info = AccessibilityServiceInfo().apply {
-            eventTypes = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
-            packageNames = arrayOf(GENSHIN_PACKAGE, GENSHIN_PACKAGE_HOYOVERSE)
-            feedbackType = AccessibilityServiceInfo.FEEDBACK_GENERIC
-            flags = AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS or
-                    AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
-            notificationTimeout = 100
-        }
-        serviceInfo = info
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        // 监听窗口变化，用于检测原神是否前台
-        // 事件类型已在 XML 中配置为 typeWindowStateChanged
         if (event?.packageName != null) {
-            val isGenshin = event.packageName == GENSHIN_PACKAGE ||
-                    event.packageName == GENSHIN_PACKAGE_HOYOVERSE
-            Log.d(TAG, "窗口切换: ${event.packageName} (原神=$isGenshin)")
+            Log.d(TAG, "窗口切换: ${event.packageName}")
         }
     }
 
@@ -65,10 +48,24 @@ class ScanAccessibilityService : AccessibilityService() {
 
     /// 检测原神是否在前台运行
     fun isGenshinInForeground(): Boolean {
-        return windows?.any { window ->
-            window.root?.packageName?.let { pkg ->
-                pkg == GENSHIN_PACKAGE || pkg == GENSHIN_PACKAGE_HOYOVERSE
-            } ?: false
-        } ?: false
+        // 优先用 rootInActiveWindow
+        try {
+            val root = rootInActiveWindow
+            if (root != null) {
+                val pkg = root.packageName?.toString()
+                if (pkg == GENSHIN_PACKAGE || pkg == GENSHIN_PACKAGE_HOYOVERSE) return true
+            }
+        } catch (_: Exception) {}
+
+        // 兜底：遍历 windows
+        try {
+            windows?.forEach { window ->
+                window.root?.packageName?.let { pkg ->
+                    if (pkg == GENSHIN_PACKAGE || pkg == GENSHIN_PACKAGE_HOYOVERSE) return true
+                }
+            }
+        } catch (_: Exception) {}
+
+        return false
     }
 }

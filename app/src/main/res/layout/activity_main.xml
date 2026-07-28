@@ -17,40 +17,40 @@
             android:textSize="14sp" />
 
         <Button
-            android:id="@+id/btn_accessibility"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="1. 无障碍服务" />
-
-        <Button
-            android:id="@+id/btn_overlay"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="2. 悬浮窗权限" />
-
-        <Button
-            android:id="@+id/btn_battery"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="3. 电池优化豁免" />
-
-        <Button
-            android:id="@+id/btn_notification"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="4. 通知权限" />
-
-        <Button
             android:id="@+id/btn_rom_permission"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="厂商权限管理" />
+            android:text="1. 厂商权限管理" />
 
         <Button
             android:id="@+id/btn_auto_start"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="自启动管理" />
+            android:text="2. 自启动管理" />
+
+        <Button
+            android:id="@+id/btn_notification"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="3. 通知权限" />
+
+        <Button
+            android:id="@+id/btn_battery"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="4. 电池优化豁免" />
+
+        <Button
+            android:id="@+id/btn_overlay"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="5. 悬浮窗权限" />
+
+        <Button
+            android:id="@+id/btn_accessibility"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="6. 无障碍服务" />
 
         <Button
             android:id="@+id/btn_start"

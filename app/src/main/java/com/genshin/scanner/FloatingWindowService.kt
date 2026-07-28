@@ -48,8 +48,7 @@ class FloatingWindowService : Service() {
     private var container: LinearLayout? = null
     private var statusText: TextView? = null
     private var progressBar: ProgressBar? = null
-    private var startButton: Button? = null
-    private var stopButton: Button? = null
+    private var toggleButton: Button? = null
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private var scanJob: Job? = null
 
@@ -93,6 +92,19 @@ class FloatingWindowService : Service() {
             if (total > 0) {
                 it.max = total
                 it.progress = current
+            }
+        }
+    }
+
+    /// 更新按钮状态
+    private fun updateToggleButton() {
+        toggleButton?.apply {
+            if (isRunning) {
+                text = "停止"
+                setBackgroundColor(android.graphics.Color.parseColor("#FFF44336"))
+            } else {
+                text = "开始"
+                setBackgroundColor(android.graphics.Color.parseColor("#FF4CAF50"))
             }
         }
     }
@@ -161,46 +173,20 @@ class FloatingWindowService : Service() {
         }
         container?.addView(progressBar)
 
-        // 按钮行
-        val buttonRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            )
-        }
-
-        startButton = Button(this).apply {
+        // 单按钮（开始/停止切换）
+        toggleButton = Button(this).apply {
             text = "开始"
             setTextColor(android.graphics.Color.WHITE)
             setBackgroundColor(android.graphics.Color.parseColor("#FF4CAF50"))
             layoutParams = LinearLayout.LayoutParams(
-                0,
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                1f
-            ).apply { setMargins(0, 0, 8, 0) }
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { setMargins(0, 8, 0, 0) }
             setOnClickListener {
-                startScan()
+                if (isRunning) stopScan() else startScan()
             }
         }
-        buttonRow.addView(startButton)
-
-        stopButton = Button(this).apply {
-            text = "停止"
-            setTextColor(android.graphics.Color.WHITE)
-            setBackgroundColor(android.graphics.Color.parseColor("#FFF44336"))
-            layoutParams = LinearLayout.LayoutParams(
-                0,
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                1f
-            ).apply { setMargins(8, 0, 0, 0) }
-            setOnClickListener {
-                stopScan()
-            }
-        }
-        buttonRow.addView(stopButton)
-
-        container?.addView(buttonRow)
+        container?.addView(toggleButton)
 
         floatingView = container
 
@@ -238,16 +224,19 @@ class FloatingWindowService : Service() {
     private fun startScan() {
         if (isRunning) return
         isRunning = true
+        updateToggleButton()
         val service = ScanAccessibilityService.instance
         val platform = service?.platformControl
         if (service == null || platform == null) {
             updateStatusText("错误：无障碍服务未运行")
             isRunning = false
+            updateToggleButton()
             return
         }
         if (!service.isGenshinInForeground()) {
             updateStatusText("请在原神中打开背包")
             isRunning = false
+            updateToggleButton()
             return
         }
 
@@ -279,6 +268,7 @@ class FloatingWindowService : Service() {
                 updateStatusText("错误: ${e.message}")
             } finally {
                 isRunning = false
+                updateToggleButton()
             }
         }
     }
@@ -287,6 +277,7 @@ class FloatingWindowService : Service() {
         ScanAccessibilityService.instance?.platformControl?.requestCancel()
         scanJob?.cancel()
         isRunning = false
+        updateToggleButton()
         updateStatusText("已停止")
         updateProgress(0, 100)
     }
