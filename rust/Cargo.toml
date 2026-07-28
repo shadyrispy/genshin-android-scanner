@@ -9,8 +9,8 @@ name = "genshin_scanner"
 
 [dependencies]
 boltffi = "0.28"
-genshin-scanner = { path = "../goodscanner-fork/genshin" }
-yas-core = { path = "../goodscanner-fork/yas" }
+genshin_scanner = { path = "../goodscanner-fork/genshin" }
+yas_core = { path = "../goodscanner-fork/yas" }
 anyhow = "1.0"
 image = "0.25"
 serde = { version = "1.0", features = ["derive"] }
