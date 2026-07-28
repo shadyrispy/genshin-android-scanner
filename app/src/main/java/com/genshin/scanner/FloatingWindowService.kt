@@ -15,11 +15,13 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.core.app.NotificationCompat
 import kotlinx.coroutines.*
 
-/// 前台服务 + 悬浮窗。维持进程存活，显示扫描状态。
+/// 前台服务 + 悬浮窗。维持进程存活，显示扫描状态、进度条、开始/停止按钮。
 class FloatingWindowService : Service() {
 
     companion object {
@@ -32,13 +34,16 @@ class FloatingWindowService : Service() {
         var instance: FloatingWindowService? = null
             private set
 
+        @Volatile
         var isRunning: Boolean = false
             private set
     }
 
     private lateinit var windowManager: WindowManager
     private var floatingView: View? = null
+    private var container: LinearLayout? = null
     private var statusText: TextView? = null
+    private var progressBar: ProgressBar? = null
     private var startButton: Button? = null
     private var stopButton: Button? = null
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
@@ -78,6 +83,16 @@ class FloatingWindowService : Service() {
         updateNotification("原神扫描器 - $text")
     }
 
+    /// 更新进度条
+    fun updateProgress(current: Int, total: Int) {
+        progressBar?.let {
+            if (total > 0) {
+                it.max = total
+                it.progress = current
+            }
+        }
+    }
+
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
@@ -103,36 +118,97 @@ class FloatingWindowService : Service() {
         nm.notify(NOTIFICATION_ID, createNotification(text))
     }
 
+    /// 构建悬浮窗视图（状态文字 + 进度条 + 开始/停止按钮）
     private fun showFloatingWindow() {
-        val inflater = getSystemService(LAYOUT_INFLATER_SERVICE) as LayoutInflater
-        floatingView = inflater.inflate(android.R.layout.simple_list_item_2, null).apply {
-            statusText = findViewById(android.R.id.text1)?.apply { text = "就绪" }
-            findViewById<View>(android.R.id.text2)?.visibility = View.GONE
-
-            val params = WindowManager.LayoutParams(
-                WindowManager.LayoutParams.WRAP_CONTENT,
-                WindowManager.LayoutParams.WRAP_CONTENT,
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
-                    WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-                else
-                    WindowManager.LayoutParams.TYPE_PHONE,
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
-                PixelFormat.TRANSLUCENT
-            ).apply {
-                gravity = Gravity.TOP or Gravity.START
-                x = 100
-                y = 200
-            }
-
-            // 拖拽
-            setOnTouchListener { v, event ->
-                if (event.action == MotionEvent.ACTION_MOVE) {
-                    params.x = (event.rawX - v.width / 2).toInt()
-                    params.y = (event.rawY - v.height / 2).toInt()
-                    windowManager.updateViewLayout(v, params)
+        // 创建根容器
+        container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(16, 12, 16, 12)
+            setBackgroundColor(android.graphics.Color.parseColor("#E0000000"))
+            // 圆角需要 API 21+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(android.graphics.Color.parseColor("#E0000000"))
+                    cornerRadius = 16f
                 }
-                false
             }
+        }
+
+        // 状态文字
+        statusText = TextView(this).apply {
+            text = "就绪"
+            setTextColor(android.graphics.Color.WHITE)
+            textSize = 14f
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        }
+        container?.addView(statusText)
+
+        // 进度条
+        progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { setMargins(0, 8, 0, 8) }
+            max = 100
+            progress = 0
+        }
+        container?.addView(progressBar)
+
+        // 按钮行
+        val buttonRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        }
+
+        startButton = Button(this).apply {
+            text = "开始"
+            setTextColor(android.graphics.Color.WHITE)
+            setBackgroundColor(android.graphics.Color.parseColor("#FF4CAF50"))
+            layoutParams = LinearLayout.LayoutParams(
+                0,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                1f
+            ).apply { setMargins(0, 0, 8, 0) }
+            setOnClickListener {
+                startScan()
+            }
+        }
+        buttonRow.addView(startButton)
+
+        stopButton = Button(this).apply {
+            text = "停止"
+            setTextColor(android.graphics.Color.WHITE)
+            setBackgroundColor(android.graphics.Color.parseColor("#FFF44336"))
+            layoutParams = LinearLayout.LayoutParams(
+                0,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                1f
+            ).apply { setMargins(8, 0, 0, 0) }
+            setOnClickListener {
+                stopScan()
+            }
+        }
+        buttonRow.addView(stopButton)
+
+        container?.addView(buttonRow)
+
+        floatingView = container
+
+        // 拖拽支持
+        floatingView?.setOnTouchListener { v, event ->
+            if (event.action == MotionEvent.ACTION_MOVE) {
+                val params = v.layoutParams as WindowManager.LayoutParams
+                params.x = (event.rawX - v.width / 2).toInt()
+                params.y = (event.rawY - v.height / 2).toInt()
+                windowManager.updateViewLayout(v, params)
+            }
+            false
         }
 
         floatingView?.let { windowManager.addView(it, getFloatingWindowParams()) }
@@ -173,12 +249,16 @@ class FloatingWindowService : Service() {
 
         platform.resetCancel()
         updateStatusText("扫描中...")
+        updateProgress(0, 100)
 
         scanJob = scope.launch(Dispatchers.IO) {
             try {
                 // 调用 Rust startScan（BoltFFI 生成的 API 使用 camelCase）
+                // val config = ScanConfig(ScanType.ARTIFACTS, "zh", modelDir)
+                // val callback = object : ProgressCallback { ... }
                 // val result = GenshinScanner.startScan(platform, config, callback)
                 updateStatusText("扫描完成")
+                updateProgress(100, 100)
             } catch (e: Exception) {
                 updateStatusText("错误: ${e.message}")
             } finally {
@@ -192,5 +272,6 @@ class FloatingWindowService : Service() {
         scanJob?.cancel()
         isRunning = false
         updateStatusText("已停止")
+        updateProgress(0, 100)
     }
 }
