@@ -5,11 +5,9 @@
 //   1. 将 BoltFFI #[export] PlatformControl 包装为 yas_core::platform::PlatformControl 适配器
 //   2. 从适配器创建闭包，注入 AndroidGenshinGameController
 //   3. 创建 AndroidCapturer（截图器）
-//   4. 创建 BackpackScanner 并运行扫描
-//   5. 返回 ScanResult
-//
-// 注意：#[export] 函数签名在所有平台可见（供 BoltFFI 生成绑定），
-// 实现体仅在 target_os = "android" 时编译。
+//   4. 创建 OCR 模型（PP-OCRv6 tiny）和 MappingManager
+//   5. 打开背包、扫描网格、OCR 识别圣遗物属性
+//   6. 返回 GOOD JSON 格式的 ScanResult
 
 use std::sync::Arc;
 use boltffi::export;
@@ -26,6 +24,8 @@ use image::RgbImage;
 use crate::models::{ScanType, PlatformKey};
 #[cfg(target_os = "android")]
 use yas_core::common::key::Key as YasKey;
+#[cfg(target_os = "android")]
+use genshin_scanner::scanner::common::GenshinController;
 
 // ─── 适配器：BoltFFI PlatformControl → yas_core::platform::PlatformControl ───
 
@@ -70,15 +70,6 @@ impl yas_core::platform::PlatformControl for PlatformControlAdapter {
 // ─── 扫描入口 ───
 
 /// 启动扫描。由 Kotlin 通过 JNI 调用（BoltFFI 生成绑定）。
-///
-/// # 参数
-/// - `platform`: Kotlin 侧实现的平台控制回调
-/// - `config`: 扫描配置（扫描类型、语言、模型目录）
-/// - `progress`: Kotlin 侧实现的进度回调
-///
-/// # 返回值
-/// - `Ok(ScanResult)`: 包含 GOOD JSON 格式的扫描结果
-/// - `Err(ScanError)`: 扫描失败原因
 #[export]
 pub fn start_scan(
     platform: Arc<dyn PlatformControl>,
@@ -111,7 +102,7 @@ fn android_start_scan(
 ) -> ScanResult {
     let start = Instant::now();
 
-    // 1. 创建适配器，将 BoltFFI PlatformControl 包装为 yas_core::platform::PlatformControl
+    // 1. 创建适配器
     let adapter = Arc::new(PlatformControlAdapter {
         inner: Arc::clone(&platform),
     }) as Arc<dyn yas_core::platform::PlatformControl>;
@@ -201,7 +192,48 @@ fn android_start_scan(
         Arc::clone(&adapter),
     );
 
-    // 5. 打开背包并进入对应标签页
+    // 5. 初始化 OCR 模型（PP-OCRv6 tiny）
+    progress.on_progress("init_ocr", 0, 0);
+    let ocr_model = match genshin_scanner::scanner::common::ocr_factory::create_ocr_model("ppocrv6") {
+        Ok(m) => m,
+        Err(e) => {
+            let msg = format!("OCR模型初始化失败: {}", e);
+            progress.on_error(&msg);
+            return ScanResult {
+                good_json: String::new(),
+                items_scanned: 0,
+                items_skipped: 0,
+                duration_ms: start.elapsed().as_millis() as u64,
+            };
+        }
+    };
+
+    // 6. 加载 MappingManager（嵌入式，无需网络）
+    let mappings = match genshin_scanner::scanner::common::mappings::MappingManager::from_embedded_default() {
+        Ok(m) => Arc::new(m),
+        Err(e) => {
+            let msg = format!("映射数据加载失败: {}", e);
+            progress.on_error(&msg);
+            return ScanResult {
+                good_json: String::new(),
+                items_scanned: 0,
+                items_skipped: 0,
+                duration_ms: start.elapsed().as_millis() as u64,
+            };
+        }
+    };
+
+    // 7. 禁用注解器（不写调试文件）
+    genshin_scanner::scanner::common::annotator::init(false);
+
+    // 8. 扫描配置
+    let scan_config = genshin_scanner::scanner::artifact::GoodArtifactScannerConfig {
+        continue_on_failure: true,
+        ..Default::default()
+    };
+    let ocr_regions = genshin_scanner::scanner::artifact::ArtifactOcrRegions::new();
+
+    // 9. 打开背包并进入对应标签页
     progress.on_progress("navigate", 0, 0);
     let tab = match config.scan_type {
         ScanType::Artifacts => "artifact",
@@ -209,13 +241,24 @@ fn android_start_scan(
         ScanType::Characters => "character",
     };
 
-    {
-        let mut bp = genshin_scanner::scanner::common::backpack_scanner::BackpackScanner::new(
-            &mut controller,
-        );
-        bp.open_backpack(800);
-        bp.select_tab(tab, 500);
-    }
+    // 使用 open_backpack_to_tab 获取实际物品数量
+    let total_count = match genshin_scanner::scanner::common::backpack_scanner::open_backpack_to_tab(
+        &mut controller,
+        tab,
+        scan_config.open_delay,
+        scan_config.delay_tab,
+        ocr_model.as_ref(),
+        scan_config.keep_five_star_filter,
+        scan_config.dump_images,
+    ) {
+        Ok((count, _)) => count as usize,
+        Err(e) => {
+            // 回退：使用估算数量
+            let msg = format!("打开背包失败，使用默认数量: {}", e);
+            progress.on_error(&msg);
+            150
+        }
+    };
 
     // 检查取消
     if platform.check_cancel() {
@@ -228,12 +271,11 @@ fn android_start_scan(
         };
     }
 
-    // 6. 扫描网格
-    progress.on_progress("scan", 0, 0);
+    // 10. 扫描网格 + OCR 识别
+    progress.on_progress("scan", 0, total_count as u32);
 
-    let estimated_total: usize = 150;
-    let scan_config = genshin_scanner::scanner::common::backpack_scanner::BackpackScanConfig {
-        delay_scroll: 200,
+    let grid_config = genshin_scanner::scanner::common::backpack_scanner::BackpackScanConfig {
+        delay_scroll: scan_config.delay_scroll,
         panel_wait: genshin_scanner::scanner::common::backpack_scanner::PanelWaitMode::FixedDelay {
             delay_ms: 300,
         },
@@ -244,23 +286,55 @@ fn android_start_scan(
         detect_grid_duplicates: false,
     };
 
+    let scaler = controller.scaler().clone();
+    let mut artifacts: Vec<genshin_scanner::scanner::common::models::GoodArtifact> = Vec::new();
     let mut items_scanned: u32 = 0;
+    let mut items_skipped: u32 = 0;
     let platform_for_cancel = Arc::clone(&platform);
+    let mappings_ref = Arc::clone(&mappings);
 
     {
         let mut bp = genshin_scanner::scanner::common::backpack_scanner::BackpackScanner::new(
             &mut controller,
         );
 
-        bp.scan_grid(estimated_total, &scan_config, 0, |_ctrl, event| {
+        bp.scan_grid(total_count, &grid_config, 0, |_ctrl, event| {
             use genshin_scanner::scanner::common::backpack_scanner::{GridEvent, ScanAction};
+            use genshin_scanner::scanner::artifact::{ArtifactScanResult, GoodArtifactScanner};
 
             match event {
-                GridEvent::Item { idx, frame: _, .. } => {
+                GridEvent::Item { idx, frame, .. } => {
                     items_scanned = idx as u32 + 1;
-                    progress.on_progress("scan", items_scanned, estimated_total as u32);
+                    progress.on_progress("scan", items_scanned, total_count as u32);
 
-                    // 检查取消（通过 PlatformControl 而非 check_rmb）
+                    // OCR 识别圣遗物属性
+                    match GoodArtifactScanner::scan_single_artifact(
+                        ocr_model.as_ref(),
+                        ocr_model.as_ref(),
+                        &frame,
+                        &scaler,
+                        &ocr_regions,
+                        &mappings_ref,
+                        &scan_config,
+                        idx,
+                        None,
+                    ) {
+                        Ok(ArtifactScanResult::Artifact(art)) => {
+                            artifacts.push(art);
+                        }
+                        Ok(ArtifactScanResult::Skip) => {
+                            items_skipped += 1;
+                        }
+                        Ok(ArtifactScanResult::Stop) => {
+                            return ScanAction::Stop;
+                        }
+                        Err(e) => {
+                            log::warn!("[android] 圣遗物 {} OCR失败: {}", idx, e);
+                            items_skipped += 1;
+                        }
+                    }
+
+                    // 检查取消
                     if platform_for_cancel.check_cancel() {
                         return ScanAction::Stop;
                     }
@@ -275,21 +349,24 @@ fn android_start_scan(
 
     let duration_ms = start.elapsed().as_millis() as u64;
 
-    // 7. 构建结果
-    let good_json = serde_json::json!({
-        "format": "GOOD",
-        "version": 1,
-        "source": "genshin-android-scanner",
-        "items_scanned": items_scanned,
-        "scan_type": format!("{:?}", config.scan_type),
-    }).to_string();
+    // 11. 构建 GOOD JSON
+    let good_export = genshin_scanner::scanner::common::models::GoodExport {
+        format: "GOOD".to_string(),
+        version: 1,
+        source: "genshin-android-scanner".to_string(),
+        characters: None,
+        weapons: None,
+        artifacts: Some(artifacts.clone()),
+    };
+
+    let good_json = serde_json::to_string(&good_export).unwrap_or_else(|_| String::new());
 
     progress.on_complete(&good_json);
 
     ScanResult {
         good_json,
         items_scanned,
-        items_skipped: 0,
+        items_skipped,
         duration_ms,
     }
 }

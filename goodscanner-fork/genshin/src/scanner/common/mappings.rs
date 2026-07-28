@@ -241,6 +241,18 @@ impl MappingManager {
         Self::load_from_cache(overrides)
     }
 
+    /// Load mappings from embedded JSON bytes (for Android / no-network builds).
+    pub fn from_embedded(json_bytes: &[u8], overrides: &NameOverrides) -> Result<Self> {
+        let data: MappingsFile = serde_json::from_slice(json_bytes)?;
+        Ok(Self::from_mappings_data(data, overrides))
+    }
+
+    /// Convenience: create from `include_bytes!` embedded in this crate.
+    pub fn from_embedded_default() -> Result<Self> {
+        let json_bytes = include_bytes!("models/mappings.json");
+        Self::from_embedded(json_bytes, &NameOverrides::default())
+    }
+
     /// Load mappings from the local cache file.
     fn load_from_cache(overrides: &NameOverrides) -> Result<Self> {
         let raw = std::fs::read_to_string(MAPPINGS_CACHE_PATH)?;
