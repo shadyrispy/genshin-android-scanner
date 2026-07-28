@@ -1,6 +1,7 @@
 use boltffi::*;
 
 #[data]
+#[derive(Clone)]
 pub enum ScanType {
     Artifacts,
     Weapons,
@@ -31,12 +32,14 @@ pub enum ScanError {
 }
 
 #[data]
+#[derive(Clone, Copy)]
 pub struct ScreenSize {
     pub width: u32,
     pub height: u32,
 }
 
 #[data]
+#[derive(Clone)]
 pub enum PlatformKey {
     Escape,
     CharacterB,

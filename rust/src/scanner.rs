@@ -1,21 +1,20 @@
 // rust/src/scanner.rs
 //
 // start_scan BoltFFI 入口函数。
-// 采用适配器模式：将 BoltFFI #[export] PlatformControl 转换为
-// yas_core::platform::PlatformControl，供 AndroidGenshinGameController 和
-// AndroidCapturer 使用。
+// 采用适配器模式 + 闭包注入：
+//   1. 将 BoltFFI #[export] PlatformControl 包装为 yas_core::platform::PlatformControl 适配器
+//   2. 从适配器创建闭包，注入 AndroidGenshinGameController
+//   3. 创建 AndroidCapturer（截图器）
+//   4. 创建 BackpackScanner 并运行扫描
+//   5. 返回 ScanResult
 //
-// 扫描流程：
-//   1. 创建适配器
-//   2. 加载 window_info 坐标数据
-//   3. 创建 AndroidGenshinGameController（实现 GenshinController trait）
-//   4. 创建 AndroidCapturer（截图器）
-//   5. 打开背包，选择标签页
-//   6. 扫描网格，逐项通过 ProgressCallback 回调报告
-//   7. 返回 ScanResult
+// 注意：此模块仅在 target_os = "android" 时编译。
+// 在 lib.rs 中使用 #[cfg(target_os = "android")] 控制。
 
 use std::sync::Arc;
 use std::time::Instant;
+use anyhow::Result;
+use image::RgbImage;
 use boltffi::export;
 use crate::platform_bridge::{PlatformControl, ProgressCallback};
 use crate::models::{ScanConfig, ScanResult, ScanError, ScanType, ScreenSize, PlatformKey};
@@ -83,6 +82,8 @@ pub fn start_scan(
         inner: Arc::clone(&platform),
     }) as Arc<dyn yas_core::platform::PlatformControl>;
 
+    let screen_size = adapter.get_screen_size();
+
     // 2. 加载 window_info 坐标数据
     progress.on_progress("load_window_info", 0, 0);
     let window_info = load_window_info(&config.model_dir)
@@ -90,11 +91,83 @@ pub fn start_scan(
             message: format!("加载坐标数据失败: {}", e),
         })?;
 
-    // 3. 创建 AndroidGenshinGameController（实现 GenshinController trait）
+    // 3. 创建 AndroidGenshinGameController（闭包注入）
+    //
+    // AndroidGenshinGameController 采用闭包注入模式，接收 6 个闭包：
+    //   - click_fn: 点击坐标
+    //   - scroll_fn: 滚动
+    //   - key_press_fn: 按键（接收 enigo::Key，映射到 PlatformKey）
+    //   - capture_game_fn: 截取全屏
+    //   - capture_region_fn: 截取子区域
+    let adapter_for_click = Arc::clone(&adapter);
+    let adapter_for_scroll = Arc::clone(&adapter);
+    let adapter_for_key = Arc::clone(&adapter);
+    let adapter_for_capture_game = Arc::clone(&adapter);
+    let adapter_for_capture_region = Arc::clone(&adapter);
+
+    let click_fn: Box<dyn FnMut(f64, f64)> = Box::new(move |x, y| {
+        adapter_for_click.click_at(x, y);
+    });
+
+    let scroll_fn: Box<dyn FnMut(i32)> = Box::new(move |amount| {
+        adapter_for_scroll.scroll(amount);
+    });
+
+    let key_press_fn: Box<dyn FnMut(enigo::Key)> = Box::new(move |key| {
+        let mapped = match key {
+            enigo::Key::Escape => PlatformKey::Escape,
+            enigo::Key::Tab => PlatformKey::Tab,
+            enigo::Key::Return => PlatformKey::Enter,
+            enigo::Key::Layout('b') => PlatformKey::CharacterB,
+            enigo::Key::Layout('c') => PlatformKey::CharacterC,
+            enigo::Key::Layout('v') => PlatformKey::CharacterV,
+            _ => return,
+        };
+        adapter_for_key.key_press(mapped);
+    });
+
+    let capture_game_fn: Box<dyn Fn() -> Result<RgbImage>> = Box::new(move || {
+        let rgba = adapter_for_capture_game.capture_screen();
+        let (w, h) = adapter_for_capture_game.get_screen_size();
+        let img = image::RgbaImage::from_raw(w, h, rgba)
+            .ok_or_else(|| anyhow::anyhow!("截图数据尺寸不匹配: {}x{}", w, h))?;
+        Ok(image::DynamicImage::ImageRgba(img).to_rgb8())
+    });
+
+    let capture_region_fn: Box<dyn Fn(f64, f64, f64, f64) -> Result<RgbImage>> =
+        Box::new(move |base_x, base_y, base_w, base_h| {
+            let rgba = adapter_for_capture_region.capture_screen();
+            let (screen_w, screen_h) = adapter_for_capture_region.get_screen_size();
+
+            // 将百分比坐标转换为像素坐标
+            let left = (base_x * screen_w as f64) as u32;
+            let top = (base_y * screen_h as f64) as u32;
+            let width = (base_w * screen_w as f64).min((screen_w - left) as f64) as u32;
+            let height = (base_h * screen_h as f64).min((screen_h - top) as f64) as u32;
+
+            let img = image::RgbaImage::from_raw(screen_w, screen_h, rgba)
+                .ok_or_else(|| anyhow::anyhow!("截图数据尺寸不匹配: {}x{}", screen_w, screen_h))?;
+
+            let cropped = image::imageops::crop_imm(
+                &image::DynamicImage::ImageRgba(img),
+                left,
+                top,
+                width,
+                height,
+            )
+            .to_image();
+
+            Ok(image::DynamicImage::ImageRgba(cropped).to_rgb8())
+        });
+
     let mut controller =
         genshin_scanner::scanner::common::android::AndroidGenshinGameController::new(
-            Arc::clone(&adapter),
-            window_info,
+            screen_size,
+            click_fn,
+            scroll_fn,
+            key_press_fn,
+            capture_game_fn,
+            capture_region_fn,
         );
 
     // 4. 创建 AndroidCapturer（截图器——用于 read_item_count 等操作）
@@ -152,7 +225,7 @@ pub fn start_scan(
             use genshin_scanner::scanner::common::backpack_scanner::{GridEvent, ScanAction};
 
             match event {
-                GridEvent::Item { idx, frame, .. } => {
+                GridEvent::Item { idx, frame: _, .. } => {
                     items_scanned = idx as u32 + 1;
                     progress.on_progress("scan", items_scanned, estimated_total as u32);
 
