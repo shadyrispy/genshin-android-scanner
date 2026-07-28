@@ -17,15 +17,25 @@ object ScreenshotHelper {
 
         service.takeScreenshot(
             Display.DEFAULT_DISPLAY,
-            service.mainExecutor
-        ) { res ->
-            if (res.status == AccessibilityService.TakeScreenshotCallback.SUCCESS) {
-                val hardwareBitmap = res.bitmap
-                result = hardwareBitmap.copy(Bitmap.Config.ARGB_8888, false)
-                hardwareBitmap.recycle()
+            service.mainExecutor,
+            object : AccessibilityService.TakeScreenshotCallback {
+                override fun onSuccess(screenshot: AccessibilityService.ScreenshotResult) {
+                    val hardwareBuffer = screenshot.hardwareBuffer
+                    val colorSpace = screenshot.colorSpace
+                    val hardwareBitmap = Bitmap.wrapHardwareBuffer(hardwareBuffer, colorSpace)
+                    if (hardwareBitmap != null) {
+                        result = hardwareBitmap.copy(Bitmap.Config.ARGB_8888, false)
+                        hardwareBitmap.recycle()
+                    }
+                    hardwareBuffer.close()
+                    latch.countDown()
+                }
+
+                override fun onFailure(errorCode: Int) {
+                    latch.countDown()
+                }
             }
-            latch.countDown()
-        }
+        )
 
         latch.await(5, TimeUnit.SECONDS)
         return result ?: throw RuntimeException("截图超时或失败")

@@ -1,0 +1,12 @@
+[workspace]
+resolver = "2"
+members = [
+    "yas",
+    "genshin",
+    "application",
+]
+
+[profile.release]
+lto = true
+panic = "unwind"
+strip = true

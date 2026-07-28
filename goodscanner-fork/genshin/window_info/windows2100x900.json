@@ -1,0 +1,318 @@
+{
+  "current_resolution": {
+    "width": 2100,
+    "height": 900
+  },
+  "platform": "Windows",
+  "ui": "Desktop",
+  "data": {
+    "genshin_artifact_offset": {
+      "Size": {
+        "width": 0,
+        "height": 39.0
+      }
+    },
+    "genshin_repository_panel_rect": {
+      "Rect": {
+        "top": 100,
+        "left": 1531,
+        "height": 700,
+        "width": 410
+      }
+    },
+    "genshin_repository_flag_pos": {
+      "Pos": {
+        "x": 340,
+        "y": 89.8
+      }
+    },
+    "genshin_repository_item_gap_size": {
+      "Size": {
+        "width": 20,
+        "height": 20
+      }
+    },
+    "genshin_repository_item_size": {
+      "Size": {
+        "width": 102,
+        "height": 126
+      }
+    },
+    "genshin_repository_scan_margin_pos": {
+      "Pos": {
+        "x": 166,
+        "y": 101
+      }
+    },
+    "genshin_repository_pool_rect": {
+      "Rect": {
+        "top": 118.2,
+        "left": 1584,
+        "height": 392.1,
+        "width": 15
+      }
+    },
+    "genshin_repository_item_row": {
+      "InvariantInt": 5
+    },
+    "genshin_repository_item_col": {
+      "InvariantInt": 11
+    },
+    "genshin_repository_lock_pos": {
+        "Pos": {
+            "x": 10,
+            "y": 12
+        }
+    },
+    "genshin_artifact_item_count_rect": {
+      "Rect": {
+        "top": 27.1,
+        "left": 1785,
+        "height": 25.8,
+        "width": 160
+      }
+    },
+    "genshin_artifact_star_pos": {
+      "Pos": {
+        "x": 1900,
+        "y": 123.9
+      }
+    },
+    "genshin_artifact_lock_pos": {
+      "Pos": {
+        "x": 1896,
+        "y": 371
+      }
+    },
+    "genshin_artifact_main_stat_name_rect": {
+      "Rect": {
+        "top": 224.3,
+        "left": 1550,
+        "height": 23.7,
+        "width": 140
+      }
+    },
+    "genshin_artifact_main_stat_value_rect": {
+      "Rect": {
+        "top": 248.4,
+        "left": 1550,
+        "height": 38.4,
+        "width": 140
+      }
+    },
+    "genshin_artifact_level_rect": {
+      "Rect": {
+        "top": 360,
+        "left": 1557,
+        "height": 18,
+        "width": 43
+      }
+    },
+    "genshin_artifact_item_equip_rect": {
+      "Rect": {
+        "top": 762.6,
+        "left": 1598,
+        "height": 25.2,
+        "width": 252
+      }
+    },
+    "genshin_artifact_sub_stat1_rect": {
+      "Rect": {
+        "top": 398.1,
+        "left": 1570,
+        "height": 29.2,
+        "width": 210
+      }
+    },
+    "genshin_artifact_sub_stat2_rect": {
+      "Rect": {
+        "top": 427.3,
+        "left": 1570,
+        "height": 30.9,
+        "width": 210
+      }
+    },
+    "genshin_artifact_sub_stat3_rect": {
+      "Rect": {
+        "top": 458.2,
+        "left": 1570,
+        "height": 32.7,
+        "width": 210
+      }
+    },
+    "genshin_artifact_sub_stat4_rect": {
+      "Rect": {
+        "top": 490.9,
+        "left": 1570,
+        "height": 32.1,
+        "width": 210
+      }
+    },
+    "genshin_artifact_title_rect": {
+      "Rect": {
+        "top": 106.6,
+        "left": 1550,
+        "height": 33,
+        "width": 150
+      }
+    },
+
+    "genshin_weapon_title_rect": {
+      "Rect": {
+        "top": 106.6,
+        "left": 1459.2,
+        "height": 33.0,
+        "width": 401.5
+      }
+    },
+    "genshin_weapon_level_rect": {
+      "Rect": {
+        "top": 292.0,
+        "left": 1463.4,
+        "height": 28.0,
+        "width": 203.4
+      }
+    },
+    "genshin_weapon_refinement_rect": {
+      "Rect": {
+        "top": 332.0,
+        "left": 1463.4,
+        "height": 28.0,
+        "width": 144.4
+      }
+    },
+    "genshin_weapon_item_equip_rect": {
+      "Rect": {
+        "top": 762.6,
+        "left": 1515.8,
+        "height": 25.2,
+        "width": 319.6
+      }
+    },
+    "genshin_weapon_star_pos": {
+      "Pos": {
+        "x": 1928.6,
+        "y": 123.9
+      }
+    },
+    "genshin_weapon_item_count_rect": {
+      "Rect": {
+        "top": 27.1,
+        "left": 1725.8,
+        "height": 25.8,
+        "width": 249.1
+      }
+    },
+
+    "genshin_character_name_rect": {
+      "Rect": {
+        "top": 12.5,
+        "left": 139.5,
+        "height": 56.3,
+        "width": 451.2
+      }
+    },
+    "genshin_character_level_rect": {
+      "Rect": {
+        "top": 168.8,
+        "left": 1575.0,
+        "height": 35.0,
+        "width": 270.8
+      }
+    },
+    "genshin_character_tab_attributes_pos": {
+      "Pos": {
+        "x": 393.8,
+        "y": 62.5
+      }
+    },
+    "genshin_character_tab_constellation_pos": {
+      "Pos": {
+        "x": 787.5,
+        "y": 62.5
+      }
+    },
+    "genshin_character_tab_talents_pos": {
+      "Pos": {
+        "x": 984.4,
+        "y": 62.5
+      }
+    },
+    "genshin_character_constellation_1_pos": {
+      "Pos": {
+        "x": 1853.9,
+        "y": 225.0
+      }
+    },
+    "genshin_character_constellation_2_pos": {
+      "Pos": {
+        "x": 1853.9,
+        "y": 318.8
+      }
+    },
+    "genshin_character_constellation_3_pos": {
+      "Pos": {
+        "x": 1853.9,
+        "y": 412.5
+      }
+    },
+    "genshin_character_constellation_4_pos": {
+      "Pos": {
+        "x": 1853.9,
+        "y": 506.3
+      }
+    },
+    "genshin_character_constellation_5_pos": {
+      "Pos": {
+        "x": 1853.9,
+        "y": 600.0
+      }
+    },
+    "genshin_character_constellation_6_pos": {
+      "Pos": {
+        "x": 1853.9,
+        "y": 693.8
+      }
+    },
+    "genshin_character_constellation_activate_rect": {
+      "Rect": {
+        "top": 831.3,
+        "left": 114.8,
+        "height": 37.5,
+        "width": 49.2
+      }
+    },
+    "genshin_character_talent_auto_pos": {
+      "Pos": {
+        "x": 1853.9,
+        "y": 137.5
+      }
+    },
+    "genshin_character_talent_skill_pos": {
+      "Pos": {
+        "x": 1853.9,
+        "y": 212.5
+      }
+    },
+    "genshin_character_talent_burst_pos": {
+      "Pos": {
+        "x": 1853.9,
+        "y": 287.5
+      }
+    },
+    "genshin_character_talent_level_rect": {
+      "Rect": {
+        "top": 159.0,
+        "left": 0.7,
+        "height": 56.3,
+        "width": 615.3
+      }
+    },
+    "genshin_character_next_pos": {
+      "Pos": {
+        "x": 2050.8,
+        "y": 450.0
+      }
+    }
+  }
+}

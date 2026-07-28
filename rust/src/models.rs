@@ -1,7 +1,7 @@
 use boltffi::*;
 
 #[data]
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub enum ScanType {
     Artifacts,
     Weapons,

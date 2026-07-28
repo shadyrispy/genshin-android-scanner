@@ -761,6 +761,7 @@ private object Native {
             else -> emptyList()
         }
     }
+    @JvmStatic external fun boltffi_function_genshin_scanner_bridge_scanner_start_scan(platform: Long, config: java.nio.ByteBuffer, __boltffi_config_len: Int, progress: Long): ByteArray?
 }
 
 
@@ -1162,5 +1163,18 @@ object ProgressCallbackCallbacks {
 object ProgressCallbackBridge {
     fun create(value: ProgressCallback): Long {
         return ProgressCallbackMap.insert(value)
+    }
+}
+
+fun startScan(platform: PlatformControl, config: ScanConfig, progress: ProgressCallback): ScanResult {
+    val __boltffi_config_wire = WireWriterPool.acquire(config.wireSize())
+    val __boltffi_config_writer = __boltffi_config_wire.writer
+    config.writeTo(__boltffi_config_writer)
+    try {
+        val __boltffi_result = Native.boltffi_function_genshin_scanner_bridge_scanner_start_scan(PlatformControlBridge.create(platform), __boltffi_config_wire.directBuffer(), __boltffi_config_wire.size(), ProgressCallbackBridge.create(progress)) ?: throw IllegalStateException("null buffer returned")
+        val __boltffi_reader = WireReader(__boltffi_result)
+        return ScanResult.fromReader(__boltffi_reader)
+    } finally {
+        __boltffi_config_wire.close()
     }
 }

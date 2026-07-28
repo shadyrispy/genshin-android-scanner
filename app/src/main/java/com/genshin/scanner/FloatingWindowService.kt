@@ -19,6 +19,10 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.core.app.NotificationCompat
+import com.genshin.scanner.rust.ScanConfig
+import com.genshin.scanner.rust.ScanType
+import com.genshin.scanner.rust.ProgressCallback
+import com.genshin.scanner.rust.startScan
 import kotlinx.coroutines.*
 
 /// 前台服务 + 悬浮窗。维持进程存活，显示扫描状态、进度条、开始/停止按钮。
@@ -253,11 +257,23 @@ class FloatingWindowService : Service() {
 
         scanJob = scope.launch(Dispatchers.IO) {
             try {
-                // 调用 Rust startScan（BoltFFI 生成的 API 使用 camelCase）
-                // val config = ScanConfig(ScanType.ARTIFACTS, "zh", modelDir)
-                // val callback = object : ProgressCallback { ... }
-                // val result = GenshinScanner.startScan(platform, config, callback)
-                updateStatusText("扫描完成")
+                val modelDir = filesDir.absolutePath
+                val config = ScanConfig(ScanType.ARTIFACTS, "zh", modelDir)
+                val callback = object : ProgressCallback {
+                    override fun onProgress(stage: String, current: UInt, total: UInt) {
+                        updateStatusText("扫描中: $stage ($current/$total)")
+                        updateProgress(current.toInt(), total.toInt())
+                    }
+                    override fun onError(message: String) {
+                        updateStatusText("错误: $message")
+                    }
+                    override fun onComplete(goodJson: String) {
+                        updateStatusText("扫描完成")
+                        updateProgress(100, 100)
+                    }
+                }
+                val result = startScan(platform, config, callback)
+                updateStatusText("扫描完成: ${result.itemsScanned} 项, 耗时 ${result.durationMs}ms")
                 updateProgress(100, 100)
             } catch (e: Exception) {
                 updateStatusText("错误: ${e.message}")

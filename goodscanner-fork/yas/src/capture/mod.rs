@@ -1,0 +1,53 @@
+pub use capture_method::CaptureMethod;
+pub use capturer::Capturer;
+#[cfg(not(target_os = "android"))]
+pub use generic_capturer::GenericCapturer;
+#[cfg(not(target_os = "android"))]
+pub use stream_capturer::StreamingCapturer;
+
+mod capture_method;
+mod capturer;
+mod generic_capturer;
+#[cfg(not(target_os = "android"))]
+mod stream_capturer;
+
+// windows
+
+#[cfg(target_os = "windows")]
+mod printwindow_capturer;
+#[cfg(target_os = "windows")]
+mod screenshots_capturer;
+#[cfg(all(target_os = "windows", feature = "capturer_wgc"))]
+mod wgc_capturer;
+#[cfg(target_os = "windows")]
+mod winapi_capturer;
+#[cfg(target_os = "windows")]
+mod windows_capturer;
+
+#[cfg(target_os = "windows")]
+pub use printwindow_capturer::PrintWindowCapturer;
+#[cfg(target_os = "windows")]
+pub use screenshots_capturer::ScreenshotsCapturer;
+#[cfg(all(target_os = "windows", feature = "capturer_wgc"))]
+pub use wgc_capturer::WgcCapturer;
+#[cfg(target_os = "windows")]
+pub use winapi_capturer::WinapiCapturer;
+#[cfg(target_os = "windows")]
+pub use windows_capturer::WindowsCapturer;
+
+// linux
+#[cfg(all(target_os = "linux", feature = "capturer_libwayshot"))]
+mod libwayshot_capturer;
+
+#[cfg(all(target_os = "linux", feature = "capturer_libwayshot"))]
+pub use libwayshot_capturer::LibwayshotCapturer;
+
+#[cfg(all(target_os = "linux", feature = "capturer_screenshots"))]
+mod screenshots_capturer;
+
+#[cfg(all(target_os = "linux", feature = "capturer_screenshots"))]
+pub use screenshots_capturer::ScreenshotsCapturer;
+
+// android
+#[cfg(target_os = "android")]
+pub mod android_capturer;
